@@ -1,3 +1,53 @@
+// This destination is already configured by GTM-5LNLWG59. GTM owns page views.
+const ga4MeasurementId = 'G-2V481KTH2L';
+
+function trackInteraction(eventName, control, parameters = {}) {
+  if (typeof window.gtag !== 'function') return;
+
+  window.gtag('event', eventName, {
+    send_to: ga4MeasurementId,
+    button_id: control.dataset.analyticsId,
+    button_text: control.dataset.analyticsLabel,
+    section: control.dataset.analyticsSection,
+    ...parameters
+  });
+}
+
+function trackLinkClick(event) {
+  if (event.defaultPrevented || (event.type === 'auxclick' && event.button !== 1)) return;
+  if (event.type === 'click' && event.button !== 0) return;
+
+  const link = event.target.closest('a[data-analytics-event]');
+  if (!link) return;
+
+  const parameters = {};
+  const href = link.getAttribute('href');
+  if (href.startsWith('#')) parameters.target_section = href.slice(1);
+  if (link.dataset.analyticsMethod) parameters.method = link.dataset.analyticsMethod;
+  if (link.dataset.analyticsEvent === 'resume_open') {
+    parameters.file_name = 'DaniilGrachev_CV.pdf';
+  }
+
+  // Keep normal navigation and new-tab behavior; Google's tag handles transport.
+  trackInteraction(link.dataset.analyticsEvent, link, parameters);
+}
+
+document.addEventListener('click', trackLinkClick);
+document.addEventListener('auxclick', trackLinkClick);
+
+document.querySelectorAll('details').forEach(details => {
+  const summary = details.querySelector('summary[data-analytics-event]');
+  if (!summary) return;
+
+  // Native toggle also covers Enter/Space activation and reports the actual state.
+  details.addEventListener('toggle', () => {
+    trackInteraction(summary.dataset.analyticsEvent, summary, {
+      content_id: summary.dataset.analyticsContent,
+      action: details.open ? 'open' : 'close'
+    });
+  });
+});
+
 const menuToggle = document.querySelector('.menu-toggle');
 const navLinks = document.querySelector('.nav-links');
 
@@ -10,6 +60,7 @@ menuToggle.addEventListener('click', () => {
   const isOpen = menuToggle.getAttribute('aria-expanded') === 'true';
   menuToggle.setAttribute('aria-expanded', String(!isOpen));
   navLinks.classList.toggle('is-open', !isOpen);
+  trackInteraction('menu_toggle', menuToggle, { action: isOpen ? 'close' : 'open' });
 });
 navLinks.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
 document.addEventListener('keydown', event => {
@@ -25,6 +76,7 @@ window.matchMedia('(max-width: 700px)').addEventListener('change', closeMenu);
 
 const processTabs = [...document.querySelectorAll('[role="tab"]')];
 function selectProcessTab(tab, moveFocus = false) {
+  const hasChanged = tab.getAttribute('aria-selected') !== 'true';
   processTabs.forEach(item => {
     const selected = item === tab;
     item.setAttribute('aria-selected', String(selected));
@@ -33,6 +85,11 @@ function selectProcessTab(tab, moveFocus = false) {
     document.getElementById(item.getAttribute('aria-controls')).hidden = !selected;
   });
   if (moveFocus) tab.focus();
+  if (hasChanged) {
+    trackInteraction('process_tab_select', tab, {
+      content_id: tab.getAttribute('aria-controls').replace('panel-', '')
+    });
+  }
 }
 processTabs.forEach((tab, index) => {
   tab.addEventListener('click', () => selectProcessTab(tab));
